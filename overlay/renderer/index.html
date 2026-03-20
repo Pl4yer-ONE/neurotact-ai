@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: transparent;
+    font-family: 'Segoe UI', -apple-system, sans-serif;
+    overflow: hidden;
+    user-select: none;
+    -webkit-app-region: no-drag;
+  }
+
+  #container {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+  }
+
+  .alert {
+    background: rgba(0, 0, 0, 0.82);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-left: 3px solid #f59e0b;
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: #f1f5f9;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    animation: slideIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: opacity 0.3s ease;
+  }
+
+  .alert.high { border-left-color: #ef4444; }
+  .alert.medium { border-left-color: #f59e0b; }
+  .alert.low { border-left-color: #3b82f6; }
+
+  .alert.fading { opacity: 0; transform: translateX(20px); }
+
+  .alert-icon { font-size: 16px; flex-shrink: 0; }
+  .alert-text { line-height: 1.4; }
+
+  .status-bar {
+    background: rgba(0, 0, 0, 0.6);
+    border-radius: 4px;
+    padding: 4px 10px;
+    font-size: 10px;
+    color: rgba(255, 255, 255, 0.4);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #ef4444;
+  }
+
+  .status-dot.connected { background: #22c55e; }
+
+  @keyframes slideIn {
+    from {
+      opacity: 0;
+      transform: translateX(30px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+</style>
+</head>
+<body>
+
+<div id="container">
+  <div class="status-bar">
+    <span class="status-dot" id="statusDot"></span>
+    <span id="statusText">Connecting...</span>
+    <span style="margin-left: auto;">NeuroTact</span>
+  </div>
+  <div id="alerts"></div>
+</div>
+
+<script>
+  const alertsContainer = document.getElementById('alerts');
+  const statusDot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+
+  let ws = null;
+  let reconnectTimer = null;
+
+  function connect() {
+    try {
+      ws = new WebSocket('ws://localhost:8000/ws/coaching');
+
+      ws.onopen = () => {
+        statusDot.classList.add('connected');
+        statusText.textContent = 'Live';
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.type === 'alerts' && data.data) {
+            data.data.forEach(showAlert);
+          } else if (data.alerts) {
+            data.alerts.forEach(showAlert);
+          }
+        } catch (e) {
+          console.warn('Parse error:', e);
+        }
+      };
+
+      ws.onclose = () => {
+        statusDot.classList.remove('connected');
+        statusText.textContent = 'Reconnecting...';
+        reconnectTimer = setTimeout(connect, 3000);
+      };
+
+      ws.onerror = () => {
+        statusDot.classList.remove('connected');
+        statusText.textContent = 'Error';
+      };
+    } catch (e) {
+      reconnectTimer = setTimeout(connect, 5000);
+    }
+  }
+
+  function showAlert(alert) {
+    const el = document.createElement('div');
+    el.className = `alert ${alert.priority || 'medium'}`;
+
+    const icon = document.createElement('span');
+    icon.className = 'alert-icon';
+    icon.textContent = alert.icon || '⚡';
+
+    const text = document.createElement('span');
+    text.className = 'alert-text';
+    text.textContent = alert.message;
+
+    el.appendChild(icon);
+    el.appendChild(text);
+
+    // Add to top (newest first)
+    alertsContainer.prepend(el);
+
+    // Auto-dismiss after 8 seconds
+    const duration = alert.duration_ms || 8000;
+    setTimeout(() => {
+      el.classList.add('fading');
+      setTimeout(() => el.remove(), 300);
+    }, duration);
+
+    // Keep max 3 alerts visible
+    while (alertsContainer.children.length > 3) {
+      alertsContainer.lastChild.remove();
+    }
+  }
+
+  // Start connection
+  connect();
+</script>
+
+</body>
+</html>

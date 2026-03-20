@@ -1,0 +1,35 @@
+# Environments
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+build/
+.npm
+
+# User uploads
+uploads/
+overlay/uploads/
+
+# IDEs and OS
+.DS_Store
+.vscode/
+.idea/
+
+# Demo files
+*.dem
+
+# Logs
+logs/
+*.log
